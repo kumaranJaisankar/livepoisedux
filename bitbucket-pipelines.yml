@@ -1,0 +1,34 @@
+image: node:20
+
+pipelines:
+  branches:
+    develop:
+      - step:
+          name: Install & Build Next.js App
+          caches:
+            - node
+          script:
+            - echo "Installing dependencies"
+            - npm ci
+            - echo "Building Next.js app"
+            - npm run build
+          artifacts:
+            - .next/**
+            - public/**
+            - package.json
+            - package-lock.json
+
+      - step:
+          name: Deploy to EC2
+          script:
+            - echo "Deploying Next.js to EC2 instance"
+            - scp -o StrictHostKeyChecking=no -r .next $DEPLOY_USER@$DEV_EC2_INSTANCE_IP:/var/www/livepoised/
+            - scp -o StrictHostKeyChecking=no -r public/* $DEPLOY_USER@$DEV_EC2_INSTANCE_IP:/var/www/livepoised/public/
+            - scp -o StrictHostKeyChecking=no package.json $DEPLOY_USER@$DEV_EC2_INSTANCE_IP:/var/www/livepoised/
+            - scp -o StrictHostKeyChecking=no package-lock.json $DEPLOY_USER@$DEV_EC2_INSTANCE_IP:/var/www/livepoised/
+            - ssh -o StrictHostKeyChecking=no $DEPLOY_USER@$DEV_EC2_INSTANCE_IP 'cd /var/www/livepoised && npm ci --production && npm start'
+            - echo "Deployment completed"
+
+definitions:
+  caches:
+    node: node_modules
